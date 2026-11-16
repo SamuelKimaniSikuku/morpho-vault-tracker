@@ -1,0 +1,59 @@
+.news-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin: 0 0 20px; }
+.news-toolbar .segmented { flex-shrink: 0; }
+.news-view-select { min-width: 210px; }
+.news-toolbar select { min-height: 44px; width: 100%; }
+.news-filter-toggle { margin-left: auto; }
+.news-filter-panel { display: flex; align-items: end; flex-wrap: wrap; gap: 16px; padding: 18px; margin: -4px 0 20px; background: var(--surface-soft); border: 1px solid var(--border); border-radius: 10px; }
+.news-filter-panel label { display: grid; gap: 6px; min-width: 190px; font-size: .875rem; color: var(--muted); }
+.news-filter-panel select { width: 100%; }
+.news-filter-panel .text-button { min-height: 44px; }
+.news-active-filters { display: flex; gap: 12px; align-items: center; color: var(--muted); font-size: .875rem; margin: -4px 0 18px; }
+.news-feed-note { color: var(--muted); font-size: .875rem; line-height: 1.5; margin-bottom: 18px; }
+.news-update-columns, .news-update-row { display: grid; grid-template-columns: minmax(0, 1fr) 150px 190px; gap: 28px; align-items: center; }
+.news-update-columns { color: var(--muted); font-size: .8125rem; padding: 12px 0; border-bottom: 1px solid var(--border); }
+.news-update-columns > :not(:first-child) { text-align: right; }
+.news-updates { list-style: none; padding: 0; margin: 0 0 20px; }
+.news-update-row { padding: 18px 0; border-bottom: 1px solid var(--border); }
+.news-update-identity { min-width: 0; }
+.news-update-identity .vault-name { font-size: 1rem; line-height: 1.45; overflow-wrap: anywhere; }
+.news-update-identity .vault-meta { margin: 5px 0; font-size: .8125rem; overflow-wrap: anywhere; }
+.news-update-identity > .meta { font-size: .8125rem; }
+.news-update-identity .news-source { margin: 0 0 0 12px; }
+.news-update-rate, .news-update-change { text-align: right; min-width: 0; font-variant-numeric: tabular-nums; }
+.news-update-rate > strong { display: block; font-size: 1.5rem; font-weight: 600; letter-spacing: -.025em; }
+.news-update-change > strong { display: block; font-size: 1.125rem; font-weight: 550; }
+.news-update-change.up > strong { color: var(--success); }
+.news-update-change.down > strong { color: var(--negative); }
+.news-update-rate > small, .news-update-change > small { display: block; color: var(--muted); font-size: .8125rem; margin-top: 5px; }
+.news-update-change .not-reported { font-size: .875rem; }
+.glance-metrics section > .news-detail-change { font-size: 2rem; }
+.vault-news-simple .empty-inline p { margin-bottom: 12px; }
+@media (max-width: 760px) {
+  .news-toolbar { gap: 10px; }
+  .news-view-select { min-width: 0; flex: 1; }
+  .news-filter-toggle { margin-left: 0; }
+  .news-update-columns { display: none; }
+  .news-update-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; padding: 20px 0; }
+  .news-update-identity { grid-column: 1 / -1; }
+  .news-update-rate, .news-update-change { text-align: left; }
+  .news-update-row .mobile-metric-label { display: block; color: var(--muted); font-size: .8125rem; margin-bottom: 8px; }
+  .news-update-rate > strong { font-size: 1.375rem; }
+}
+@media (max-width: 480px) {
+  .vault-news-simple .workspace-heading { display: flex; flex-direction: row; flex-wrap: nowrap; align-items: center; gap: 12px; }
+  .vault-news-simple .workspace-heading p { display: none; }
+  .vault-news-simple .workspace-heading .button { width: auto; flex-shrink: 0; }
+  .news-toolbar { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+  .news-scope-switch { grid-column: 1; grid-row: 1; width: fit-content; }
+  .news-view-select { grid-column: 1; grid-row: 2; }
+  .news-period-switch { grid-column: 2; grid-row: 2; }
+  .news-filter-panel { display: grid; grid-template-columns: minmax(0, 1fr); }
+  .news-filter-panel label { min-width: 0; }
+  .news-filter-toggle { grid-column: 2; grid-row: 1; justify-self: end; }
+  .glance-metrics section > .news-detail-change { font-size: 1.5rem; }
+}
+@media (max-width: 360px) {
+  .news-scope-switch, .news-view-select { grid-column: 1 / -1; }
+  .news-period-switch { grid-column: 1; grid-row: 3; }
+  .news-filter-toggle { grid-column: 2; grid-row: 3; }
+}

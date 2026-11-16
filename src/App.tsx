@@ -24,6 +24,7 @@ import { NewsPanel } from "./NewsPanel";
 import "./App.css";
 import "./simple.css";
 import "./vault-details.css";
+import "./vault-news.css";
 
 function initialWatchlist() {
   const existing = loadWatchlist();
@@ -185,7 +186,7 @@ export default function App() {
       {notice && <div className="notice notice-info compact-toast" role="status"><span>{notice}</span>{removed && <button className="text-button" onClick={() => addVault(removed)}>Undo</button>}<button className="icon-button" aria-label="Dismiss message" onClick={() => { setNotice(""); setRemoved(null); }}><Icon name="close" /></button></div>}
       <input ref={screenshotInput} type="file" accept="image/*" hidden aria-label="Upload screenshot" disabled={ocrBusy} onChange={readScreenshot} />
       {view === "loans" && <LoansPanel watchlist={watchlist} readings={rows} onAdd={addVault} onDetails={openDetails} now={now} />}
-      {view === "news" && <NewsPanel watched={watchedKeys} onAdd={addVault} onDetails={openDetails} now={now} />}
+      {view === "news" && <NewsPanel watched={watchedKeys} watchlist={watchlist} readings={rows} onAdd={addVault} onDetails={openDetails} onRefresh={refresh} refreshing={refreshing} now={now} />}
       {view === "fixed" && <><div className="workspace-heading"><div><button className="text-button" onClick={() => setView("watchlist")}>Back to vaults</button><h1>Fixed-term yield</h1></div><button className="button" disabled={fixedBusy} onClick={() => setFixedRevision(n => n + 1)}>Refresh</button></div><FixedVaults yieldOnly watched={watchedKeys} onAdd={addVault} onRemove={removeVault} onDetails={v => openDetails(v, v)} revision={fixedRevision} onBusy={setFixedBusy} now={now} /></>}
       {view === "watchlist" && <section className="vault-workspace" aria-label="Your vaults">
         <div className="workspace-heading"><h1>Your vaults</h1><div className="workspace-actions"><button className="button" onClick={() => addOpen ? setAddOpen(false) : findVaults()} aria-expanded={addOpen}><Icon name="plus" />Add vault</button><button className="button button-primary" disabled={ocrBusy} onClick={() => screenshotInput.current?.click()}><Icon name="import" />{ocrBusy ? "Reading…" : "Upload screenshot"}</button></div></div>

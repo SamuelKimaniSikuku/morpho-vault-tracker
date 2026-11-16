@@ -3,6 +3,7 @@ import { fetchLiveState } from "./vaults";
 import { appendHistory, getHistory, vaultKey } from "./watchlist";
 import { liquidityHistoryKey, recordLiquidity } from "./liquidity-history";
 import { recordMetricHistory } from "./metric-history";
+import { recordNewsHistory } from "./watchlist-news";
 import { mergeReading, dataStatus, evaluateAlert, type Reading, type AlertSettings, type AlertSignal } from "./monitoring";
 import { fireNotification, notificationPermission } from "./notify";
 import type { WatchedVault } from "./types";
@@ -39,6 +40,7 @@ export function useMonitor(watchlist: WatchedVault[], settings: AlertSettings) {
           const row = mergeReading(vault, rowRef.current[key], live, at);
           recordLiquidity(liquidityHistoryKey(vault), live, at);
           recordMetricHistory(key, live, at);
+          recordNewsHistory(key, live, at);
           rowRef.current = { ...rowRef.current, [key]: row };
           setRows(rowRef.current);
           if (dataStatus(row, at) !== "updated" || !live || live.netApyPct == null || live.tvlUsd == null) continue;

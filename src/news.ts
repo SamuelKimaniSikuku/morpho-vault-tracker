@@ -1,6 +1,6 @@
-import { loadAllPools, loadPoolSnapshot, type LlamaPool } from "./defillama";
+import { loadAllPools, loadPoolSnapshot, llamaChainId, type LlamaPool } from "./defillama";
 import { prettyProject } from "./defi";
-import type { Protocol } from "./types";
+import type { Protocol, VaultSummary } from "./types";
 
 // "Vault news" is derived, not editorial: the biggest genuine yield moves
 // of the last 24h across the protocols this site covers, computed from
@@ -20,14 +20,19 @@ const PROJECT_TO_PROTOCOL: Record<string, Protocol> = {
 const MIN_TVL_USD = 1_000_000; // ignore dust - a 5pp move on $50k is noise, on $1M+ it's news
 const MIN_MOVE_PP = 1.0; // only report moves of at least 1 percentage point
 const MAX_SANE_APY_PCT = 100;
-const MAX_ITEMS = 6;
 
 export interface NewsItem {
   id: string;
   protocol: Protocol;
   direction: "up" | "down";
-  headline: string;
-  detail: string;
+  name: string;
+  context: string | null;
+  network: string;
+  chainId: number;
+  apyPct: number;
+  changePp: number;
+  tvlUsd: number;
+  project: string;
 }
 
 function fmtTvl(tvlUsd: number): string {
@@ -42,7 +47,7 @@ function toItem(p: LlamaPool, window: NewsWindow): NewsItem {
   const protocol = PROJECT_TO_PROTOCOL[p.project] ?? "defi";
   const move = (window === "7d" ? p.apyPct7D : p.apyPct1D)!;
   const up = move > 0;
-  let name = p.poolMeta ? `${p.symbol} (${p.poolMeta})` : p.symbol;
+  let name = p.symbol;
   // Outside the first-class protocols the badge just says "Other DeFi",
   // so the headline has to carry which project this actually is.
   if (protocol === "defi") name = `${prettyProject(p.project)} ${name}`;
@@ -50,8 +55,8 @@ function toItem(p: LlamaPool, window: NewsWindow): NewsItem {
     id: p.pool,
     protocol,
     direction: up ? "up" : "down",
-    headline: `${name} on ${p.chain}: yield ${up ? "rose" : "fell"} to ${p.apy!.toFixed(2)}% APY`,
-    detail: `${Math.abs(move).toFixed(1)} percentage points ${up ? "higher" : "lower"} ${window === "7d" ? "over 7 days" : "in 24h"} · ${fmtTvl(p.tvlUsd)} in deposits`,
+    name, context: p.poolMeta ?? null, network: p.chain, chainId: llamaChainId(p.chain),
+    apyPct: p.apy!, changePp: move, tvlUsd: p.tvlUsd, project: p.project,
   };
 }
 
@@ -101,6 +106,8 @@ export async function getVaultNews(window: NewsWindow = "1d", pools = undefined 
   const eligible = pools.filter(
     (p) =>
       Object.hasOwn(PROJECT_TO_PROTOCOL, p.project) &&
+      typeof p.pool === "string" && !!p.pool.trim() && typeof p.symbol === "string" && !!p.symbol.trim() &&
+      typeof p.chain === "string" && !!p.chain.trim() &&
       Number.isFinite(p.tvlUsd) && (p.tvlUsd ?? 0) >= MIN_TVL_USD &&
       p.apy != null && Number.isFinite(p.apy) &&
       p.apy >= 0 &&
@@ -110,8 +117,26 @@ export async function getVaultNews(window: NewsWindow = "1d", pools = undefined 
   );
   return eligible
     .sort((a, b) => Math.abs(moveOf(b)!) - Math.abs(moveOf(a)!))
-    .slice(0, MAX_ITEMS)
     .map((p) => toItem(p, window));
+}
+
+// These integrations use the same DeFiLlama pool ID as their saved identity.
+// Contract-address integrations cannot be matched safely by name or symbol.
+export function newsVault(item: NewsItem, fetchedAt: number, stale: boolean): VaultSummary | null {
+  if (item.protocol !== "aave" && item.protocol !== "compound") return null;
+  return { protocol: item.protocol, address: item.id, chainId: item.chainId, network: item.network,
+    name: `${item.protocol === "aave" ? "Aave" : "Compound"} ${item.name}${item.context ? ` (${item.context})` : ""}`,
+    symbol: item.name, badge: item.project.split("-").at(-1)!.toUpperCase(),
+    netApyPct: item.apyPct, tvlUsd: item.tvlUsd, liquidityUsd: null, fetchedAt, stale, rateType: "APY" };
+}
+
+export function newsNetwork(value: string): string {
+  const aliases: Record<string, string> = { ethereum: "Ethereum", base: "Base", arbitrum: "Arbitrum One", "arbitrum one": "Arbitrum One", optimism: "Optimism", "op mainnet": "Optimism", bsc: "BNB Chain", "bnb chain": "BNB Chain" };
+  return aliases[value.toLowerCase()] ?? value;
+}
+
+export function filterNews<T extends { protocol: Protocol; network: string }>(items: T[], protocol: string, network: string): T[] {
+  return items.filter(item => (protocol === "all" || item.protocol === protocol) && (network === "all" || newsNetwork(item.network) === network));
 }
 
 export async function getMarketOverview(window: NewsWindow) {
