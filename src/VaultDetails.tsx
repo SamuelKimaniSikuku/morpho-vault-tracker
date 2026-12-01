@@ -6,12 +6,16 @@ import { sourceName } from "./sources";
 import type { WatchedVault } from "./types";
 import { age, formatMoney, formatRate, ProtocolBadge, rateLabel } from "./ui";
 import { controlValue, curatorHeadline, liquidityShare, loadVaultInsights, shareLabel, type VaultInsights } from "./vault-insights";
+import { hasThirtyDayHistory, loadVaultYield, type VaultYieldData } from "./vault-yield";
+import { VaultYieldDetails } from "./VaultYieldDetails";
 
 export function VaultDetails({ vault, row, now }: { vault: WatchedVault; row?: Reading; now: number }) {
   const [snapshot, setSnapshot] = useState<Snapshot<VaultInsights>>();
   const [busy, setBusy] = useState(vault.protocol === "morpho");
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const [yieldData, setYieldData] = useState<VaultYieldData>();
+  const [yieldBusy, setYieldBusy] = useState(vault.protocol === "morpho");
   useEffect(() => {
     if (vault.protocol !== "morpho") return;
     let active = true;
@@ -25,18 +29,32 @@ export function VaultDetails({ vault, row, now }: { vault: WatchedVault; row?: R
     const timer = setInterval(() => { void update(); }, 60_000);
     return () => { active = false; clearInterval(timer); };
   }, [vault, attempt]);
+  useEffect(() => {
+    if (vault.protocol !== "morpho") return;
+    let active = true, running = false;
+    async function update() {
+      if (running) return;
+      running = true; setYieldBusy(true);
+      try { const result = await loadVaultYield(vault); if (active) setYieldData(result); }
+      catch { if (active) setYieldData({ average: null, fees: null, failed: true }); }
+      finally { running = false; if (active) setYieldBusy(false); }
+    }
+    void update(); const timer = setInterval(() => { void update(); }, 60_000);
+    return () => { active = false; clearInterval(timer); };
+  }, [vault, attempt]);
   const insights = snapshot?.data;
   const insightLive = insights ? { ...insights.live, stale: snapshot!.stale } : undefined;
   const live = insightLive && (!row?.live || insightLive.fetchedAt >= row.live.fetchedAt) ? insightLive : row?.live;
   return <VaultDetailsContent vault={vault} live={live} insights={insights} now={now}
     detailsAt={snapshot?.fetchedAt} detailsStale={!!snapshot?.stale || (!!snapshot && now - snapshot.fetchedAt >= STALE_AFTER_MS)}
-    busy={busy} failed={failed} onRetry={() => setAttempt(a => a + 1)} />;
+    busy={busy} failed={failed} yieldData={yieldData} yieldBusy={yieldBusy} onRetry={() => setAttempt(a => a + 1)} />;
 }
 
 // Separate presentation keeps unavailable, zero, partial and stale states testable.
-export function VaultDetailsContent({ vault, live, insights, now, detailsAt, detailsStale = false, busy = false, failed = false, onRetry }: {
+export function VaultDetailsContent({ vault, live, insights, now, detailsAt, detailsStale = false, busy = false, failed = false, yieldData, yieldBusy = false, onRetry }: {
   vault: WatchedVault; live?: Reading["live"]; insights?: VaultInsights; now: number;
   detailsAt?: number; detailsStale?: boolean; busy?: boolean; failed?: boolean; onRetry?: () => void;
+  yieldData?: VaultYieldData; yieldBusy?: boolean;
 }) {
   const share = liquidityShare(live), asset = insights?.assetSymbol || vault.assetSymbol;
   const loans = insights?.investments.filter(p => p.kind === "loan") ?? [];
@@ -45,13 +63,17 @@ export function VaultDetailsContent({ vault, live, insights, now, detailsAt, det
   const headline = insights && curatorHeadline(insights);
   const rateStale = !!live && (live.stale || now - live.fetchedAt >= STALE_AFTER_MS);
   const partial = !!insights && !insights.allocationComplete;
+  const average = yieldData?.average;
+  const averageOld = !!average && (average.stale || now - average.fetchedAt >= STALE_AFTER_MS);
+  const enoughHistory = hasThirtyDayHistory(insights?.createdAt, now);
   return <div className="vault-glance">
     <div className="detail-meta"><ProtocolBadge protocol={vault.protocol} /><span>{networkLabel(vault)}</span>{asset && <span>{asset}</span>}</div>
     {insights?.curators.length ? <p className="glance-curator">Curated by {insights.curators.join(", ")}</p> : null}
     <div className="glance-metrics">
-      <section><span>Yearly yield</span><strong className={live?.netApyPct == null ? "glance-unavailable" : ""}>{live?.netApyPct == null ? "Not available" : formatRate(live.netApyPct)}</strong><p>{rateLabel(live?.rateType ?? (vault.protocol === "yearn" ? "Reported" : "APY"))} · rate can change</p></section>
+      <section><span>Yearly yield</span><strong className={live?.netApyPct == null ? "glance-unavailable" : ""}>{live?.netApyPct == null ? "Not available" : formatRate(live.netApyPct)}</strong><p>{vault.protocol === "morpho" ? "Net APY · includes rewards" : `${rateLabel(live?.rateType ?? (vault.protocol === "yearn" ? "Reported" : "APY"))} · rate can change`}</p></section>
       <section><span>Available to withdraw</span><strong className={share === null && live?.liquidityUsd == null ? "glance-unavailable" : ""}>{share === null ? live?.liquidityUsd == null ? "Not available" : formatMoney(live.liquidityUsd) : shareLabel(share)}</strong><p>{share === null ? "Source-reported withdrawal liquidity" : `${formatMoney(live?.liquidityUsd)} across the vault`}</p></section>
     </div>
+    {vault.protocol === "morpho" && <p className="glance-yield-comparison">30-day APY: <strong>{!enoughHistory ? "Not enough history yet" : average?.data == null ? yieldBusy ? "Checking…" : "Not available" : formatRate(average.data)}</strong><span>After fees, excluding rewards{averageOld ? " · Older reading" : ""}</span></p>}
     {rateStale && <p className="notice notice-warning">These figures are from an older reading. Check the source before relying on them.</p>}
     <div className="glance-facts" aria-live="polite">
       {busy && !insights ? <p className="glance-loading" role="status">Checking investments and curator controls…</p> : insights ? <>
@@ -63,6 +85,7 @@ export function VaultDetailsContent({ vault, live, insights, now, detailsAt, det
       </> : <section><h3>Investment and curator details not available</h3><p>{vault.protocol === "morpho" ? "Morpho’s details could not be loaded. Your rate and liquidity figures are shown separately above." : "This source does not currently provide a verified investment breakdown or curator waiting period here."}</p>{failed && <button className="text-button" onClick={onRetry}>Try again</button>}</section>}
       {detailsStale && <p className="glance-caution">Investment and curator details are from an older reading.</p>}
     </div>
+    {vault.protocol === "morpho" && <VaultYieldDetails asset={asset || "deposit tokens"} insights={insights} data={yieldData} busy={yieldBusy} detailsStale={detailsStale} now={now} onRetry={onRetry} />}
     <details className="simple-disclosure glance-investments"><summary>See investments &amp; details</summary>
       <h3>Where the money goes</h3>
       {insights ? <>

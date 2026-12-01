@@ -6,7 +6,7 @@ const API = "https://blue-api.morpho.org/graphql";
 const MARKET = `market { marketId lltv loanAsset { address } collateralAsset { address symbol name } }`;
 export const MORPHO_V2_INSIGHTS_QUERY = `query VaultWatchDetailsV2($address: String!, $chainId: Int!) {
   vaultV2ByAddress(address: $address, chainId: $chainId) {
-    address netApy totalAssets totalAssetsUsd idleAssets liquidityUsd forceDeallocatableLiquidityUsd
+    address creationTimestamp netApy netApyExcludingRewards totalAssets totalAssetsUsd idleAssets liquidityUsd forceDeallocatableLiquidityUsd
     asset { address symbol } curator { address } curators(first: 100) { items { name } }
     timelocks { functionName selector duration abdicatedAt }
     gatesConfig { sendAssetsGate { address } sendSharesGate { address } }
@@ -24,8 +24,8 @@ export const MORPHO_V2_INSIGHTS_QUERY = `query VaultWatchDetailsV2($address: Str
 }`;
 export const MORPHO_V1_INSIGHTS_QUERY = `query VaultWatchDetailsV1($address: String!, $chainId: Int!) {
   vaultByAddress(address: $address, chainId: $chainId) {
-    address asset { address symbol } liquidity { usd }
-    state { netApy totalAssets totalAssetsUsd timestamp curator curators { name } timelock
+    address creationTimestamp asset { address symbol } liquidity { usd }
+    state { netApy netApyExcludingRewards totalAssets totalAssetsUsd timestamp curator curators { name } timelock
       allocation { supplyAssets ${MARKET} }
       pendingConfigs(first: 100) { items { functionName validAt } pageInfo { countTotal } }
     }
@@ -50,6 +50,7 @@ export interface CuratorControl {
 }
 export interface VaultInsights {
   assetSymbol: string;
+  createdAt: number | null;
   curators: string[];
   curatorAddress: string | null;
   investments: Investment[];
@@ -212,11 +213,11 @@ export function normalizeMorphoInsights(raw: Raw, version: "v1" | "v2", fetchedA
   const gateValues = [gates?.sendAssetsGate?.address, gates?.sendSharesGate?.address];
   const knownGates = !!gates && gateValues.every(v => v === null || address(v) !== null);
   return {
-    assetSymbol, investments, allocationComplete: complete, controls, pending, pendingComplete: pageComplete(pendingPage),
+    assetSymbol, createdAt: seconds(raw.creationTimestamp), investments, allocationComplete: complete, controls, pending, pendingComplete: pageComplete(pendingPage),
     curators: (version === "v1" ? state.curators ?? [] : raw.curators?.items ?? []).map((c: Raw) => text(c.name)).filter((n: string | null): n is string => n !== null),
     curatorAddress: address(version === "v1" ? state.curator : raw.curator?.address),
     withdrawalGate: version === "v1" ? null : knownGates ? gateValues.some(v => v !== null && !/^0x0{40}$/i.test(v)) : null,
-    live: { netApyPct: rate(state.netApy, 100), tvlUsd: totalUsd, liquidityUsd: version === "v1" ? deposits(raw.liquidity?.usd) : v2LiquidityUsd(raw), fetchedAt, stale: false, rateType: "APY" },
+    live: { netApyPct: rate(state.netApy, 100), baseApyPct: rate(state.netApyExcludingRewards, 100), tvlUsd: totalUsd, liquidityUsd: version === "v1" ? deposits(raw.liquidity?.usd) : v2LiquidityUsd(raw), fetchedAt, stale: false, rateType: "APY" },
   };
 }
 export async function fetchMorphoInsights(vault: WatchedVault): Promise<VaultInsights> {

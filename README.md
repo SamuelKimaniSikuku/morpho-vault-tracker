@@ -30,3 +30,11 @@ If you are developing a production application, we recommend enabling type-aware
 ```
 
 See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+
+## Vault Watch yield details
+
+Morpho vault details show a source-reported 30-day realized APY, vault-level fees, and an optional token-denominated earnings estimate. The average and fees use Morpho's public Read API; they load independently of the existing investment breakdown. Rates excluding rewards are compared on the same basis. The historical rate includes losses, and missing values stay unknown.
+
+The calculator uses `amount × ((1 + netAPY / 100)^(days / 365) - 1)`. It assumes a constant net APY, excludes rewards, and never deducts fees a second time. Estimates require fresh data. Nothing is deposited and calculator inputs are not saved or sent to a service.
+
+Source maintenance: as checked on December 1, 2026, the existing GraphQL responses warn of field removals on January 25, 2027; [Morpho's migration guide](https://docs.morpho.org/developers/api/migrate-from-graphql/) gives January 29 for the full shutdown. Migrate the remaining GraphQL monitoring, allocations and loan integrations before the earlier date. The new average and fee requests already use the Read API, but the current-yield breakdown still depends on the existing GraphQL integration.
